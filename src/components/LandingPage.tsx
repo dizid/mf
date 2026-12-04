@@ -177,15 +177,6 @@ export function LandingPage() {
                 <div className="text-2xl font-bold text-gray-900">$9<span className="text-sm font-normal text-gray-500">/mo</span></div>
               </div>
             </Card>
-            <Card>
-              <div className="flex justify-between items-center">
-                <div>
-                  <h3 className="font-semibold text-gray-900">Team</h3>
-                  <p className="text-sm text-gray-500">Unlimited projects</p>
-                </div>
-                <div className="text-2xl font-bold text-gray-900">$29<span className="text-sm font-normal text-gray-500">/mo</span></div>
-              </div>
-            </Card>
           </div>
           <div className="text-center mt-6">
             <Link href="/pricing" className="text-primary font-medium">
