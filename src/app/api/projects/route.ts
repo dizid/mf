@@ -4,12 +4,10 @@ import { db, projects, evaluations } from '@/lib/db'
 import { eq, desc } from 'drizzle-orm'
 import { createProjectSchema, formatZodErrors } from '@/lib/validations'
 
-// GET /api/projects - List all projects with latest evaluation
+// GET /api/projects - List all projects with latest evaluation.
+// Public read (T-0917): the dashboard and project pages already show this to
+// visitors; the compare page needs it too. Creating projects stays login-only.
 export async function GET() {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
-
   const userId = await getDefaultUserId()
 
   const userProjects = await db

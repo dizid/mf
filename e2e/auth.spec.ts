@@ -6,7 +6,7 @@ test.describe('Authentication', () => {
 
     // Check page title and description
     await expect(page.getByRole('heading', { name: 'App Rater' })).toBeVisible()
-    await expect(page.getByText('Enter password to continue')).toBeVisible()
+    await expect(page.getByText('Owner login: needed to add projects and run AI evaluations')).toBeVisible()
 
     // Check password input exists
     await expect(page.getByPlaceholder('Password')).toBeVisible()
@@ -15,12 +15,15 @@ test.describe('Authentication', () => {
     await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible()
   })
 
-  test('redirects unauthenticated users to login', async ({ page }) => {
-    // Try to access protected route
+  test('lets visitors browse projects without logging in', async ({ page }) => {
     await page.goto('/projects')
+    await expect(page).toHaveURL(/\/projects$/)
+  })
 
-    // Should be redirected to login
-    await expect(page).toHaveURL(/\/login/)
+  test('redirects visitors from the add-project page to login', async ({ page }) => {
+    // Adding a project writes data, so it stays behind the login
+    await page.goto('/projects/new')
+    await expect(page).toHaveURL(/\/login\?next=%2Fprojects%2Fnew/)
   })
 
   test('shows error for wrong password', async ({ page }) => {

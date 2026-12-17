@@ -4,6 +4,19 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 
+// Where to go after login: the page that asked for it (?next=, set by
+// middleware.ts), but only if it resolves to this site. Returns the checked
+// absolute URL, so values like //evil.com, /\evil.com or /.//evil.com go home.
+function safeReturnUrl(next: string | null): string {
+  if (!next) return '/'
+  try {
+    const target = new URL(next, window.location.origin)
+    return target.origin === window.location.origin ? target.href : '/'
+  } catch {
+    return '/'
+  }
+}
+
 export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -23,7 +36,7 @@ export default function LoginPage() {
       })
 
       if (res.ok) {
-        router.push('/')
+        router.push(safeReturnUrl(new URLSearchParams(window.location.search).get('next')))
         router.refresh()
       } else {
         setError('Wrong password')
@@ -42,7 +55,7 @@ export default function LoginPage() {
         <div className="text-center">
           <h1 className="text-heading font-bold text-gray-900">App Rater</h1>
           <p className="text-body text-gray-600 mt-2">
-            Enter password to continue
+            Owner login: needed to add projects and run AI evaluations
           </p>
         </div>
 
