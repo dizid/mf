@@ -23,7 +23,10 @@ export default function LoginPage() {
       })
 
       if (res.ok) {
-        router.push('/')
+        // Back to the page that asked for the login (set by middleware.ts),
+        // only if it is a path on this site
+        const next = new URLSearchParams(window.location.search).get('next')
+        router.push(next && next.startsWith('/') && !next.startsWith('//') ? next : '/')
         router.refresh()
       } else {
         setError('Wrong password')
@@ -42,7 +45,7 @@ export default function LoginPage() {
         <div className="text-center">
           <h1 className="text-heading font-bold text-gray-900">App Rater</h1>
           <p className="text-body text-gray-600 mt-2">
-            Enter password to continue
+            Owner login: needed to add projects and run AI evaluations
           </p>
         </div>
 
