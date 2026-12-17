@@ -24,9 +24,10 @@ export default function LoginPage() {
 
       if (res.ok) {
         // Back to the page that asked for the login (set by middleware.ts),
-        // only if it is a path on this site
+        // only if it resolves to this site (blocks //evil.com, /\evil.com)
         const next = new URLSearchParams(window.location.search).get('next')
-        router.push(next && next.startsWith('/') && !next.startsWith('//') ? next : '/')
+        const target = next ? new URL(next, window.location.origin) : null
+        router.push(target && target.origin === window.location.origin ? target.pathname + target.search : '/')
         router.refresh()
       } else {
         setError('Wrong password')
