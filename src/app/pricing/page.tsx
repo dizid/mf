@@ -8,8 +8,13 @@ import { isProUser } from '@/lib/password-auth'
 export const dynamic = 'force-dynamic'
 
 export default async function PricingPage() {
-  // Check actual Pro status from database
-  const isPro = await isProUser()
+  // Check actual Pro status from database. If the database can't be reached
+  // (e.g. DATABASE_URL not set on the host), show the plans with Free as the
+  // current tier instead of crashing the whole page with a 500.
+  const isPro = await isProUser().catch((error: unknown) => {
+    console.error('Pricing page: could not read Pro status from the database', error)
+    return false
+  })
   const currentTier: TierName = isPro ? 'pro' : 'free'
 
   return (

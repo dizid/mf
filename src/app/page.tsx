@@ -3,8 +3,9 @@ import { db, projects, evaluations } from '@/lib/db'
 import { eq, desc } from 'drizzle-orm'
 import { getDefaultUserId } from '@/lib/password-auth'
 import { RecommendationBadge } from '@/components/RecommendationBadge'
+import { DataUnavailable } from '@/components/DataUnavailable'
 import { recommendationInfo, metricDefinitions, type MetricKey } from '@/lib/scoring'
-import type { Recommendation, Evaluation } from '@/lib/db/schema'
+import type { Recommendation, Evaluation, Project } from '@/lib/db/schema'
 
 export const dynamic = 'force-dynamic'
 
@@ -170,33 +171,62 @@ function getScoreColor(score: number | null): string {
   return 'text-danger'
 }
 
+type ProjectWithEval = Project & { evaluation?: Evaluation }
+
+/**
+ * Load all projects with their latest evaluation.
+ * Returns null when the database can't be reached (e.g. DATABASE_URL not set
+ * on the host), so the page shows a notice instead of crashing with a 500.
+ */
+async function loadProjectsWithEvals(): Promise<ProjectWithEval[] | null> {
+  try {
+    const userId = await getDefaultUserId()
+
+    // Get all projects
+    const userProjects = await db
+      .select()
+      .from(projects)
+      .where(eq(projects.ownerId, userId))
+      .orderBy(desc(projects.updatedAt))
+
+    // Get latest evaluation for each project
+    return await Promise.all(
+      userProjects.map(async (project) => {
+        const latestEval = await db
+          .select()
+          .from(evaluations)
+          .where(eq(evaluations.projectId, project.id))
+          .orderBy(desc(evaluations.createdAt))
+          .limit(1)
+          .then(rows => rows[0])
+
+        return {
+          ...project,
+          evaluation: latestEval,
+        }
+      })
+    )
+  } catch (error) {
+    // Server-side log only (Netlify function logs); visitors see the notice
+    console.error('Home page: could not load projects from the database', error)
+    return null
+  }
+}
+
 export default async function HomePage() {
-  const userId = await getDefaultUserId()
+  const projectsWithEvals = await loadProjectsWithEvals()
 
-  // Get all projects with their latest evaluation
-  const userProjects = await db
-    .select()
-    .from(projects)
-    .where(eq(projects.ownerId, userId))
-    .orderBy(desc(projects.updatedAt))
-
-  // Get latest evaluation for each project
-  const projectsWithEvals = await Promise.all(
-    userProjects.map(async (project) => {
-      const latestEval = await db
-        .select()
-        .from(evaluations)
-        .where(eq(evaluations.projectId, project.id))
-        .orderBy(desc(evaluations.createdAt))
-        .limit(1)
-        .then(rows => rows[0])
-
-      return {
-        ...project,
-        evaluation: latestEval,
-      }
-    })
-  )
+  // Database unreachable: show a working page with a retry, not a crash
+  if (projectsWithEvals === null) {
+    return (
+      <div className="p-4 pb-24">
+        <header className="mb-6">
+          <h1 className="text-heading font-bold text-gray-900">Portfolio</h1>
+        </header>
+        <DataUnavailable retryHref="/" />
+      </div>
+    )
+  }
 
   // Count by recommendation
   const recommendationCounts = projectsWithEvals.reduce((acc, p) => {
@@ -226,7 +256,7 @@ export default async function HomePage() {
       {/* Header */}
       <header className="mb-6">
         <h1 className="text-heading font-bold text-gray-900">Portfolio</h1>
-        <p className="text-body text-gray-600">{userProjects.length} apps tracked</p>
+        <p className="text-body text-gray-600">{projectsWithEvals.length} apps tracked</p>
       </header>
 
       {/* Portfolio Summary by Recommendation */}
@@ -258,7 +288,7 @@ export default async function HomePage() {
       {/* Stats */}
       <div className="grid grid-cols-2 gap-4 mb-6">
         <div className="bg-white rounded-xl p-4 shadow-sm">
-          <div className="text-3xl font-bold text-primary">{userProjects.length}</div>
+          <div className="text-3xl font-bold text-primary">{projectsWithEvals.length}</div>
           <div className="text-label text-gray-500">Total Apps</div>
         </div>
         <div className="bg-white rounded-xl p-4 shadow-sm">

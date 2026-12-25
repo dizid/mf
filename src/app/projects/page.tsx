@@ -3,47 +3,75 @@ import { db, projects, evaluations } from '@/lib/db'
 import { desc, eq } from 'drizzle-orm'
 import { getDefaultUserId } from '@/lib/password-auth'
 import { RecommendationBadge } from '@/components/RecommendationBadge'
+import { DataUnavailable } from '@/components/DataUnavailable'
 
 export const dynamic = 'force-dynamic'
 
+/**
+ * Load all projects with their latest score and recommendation.
+ * Returns null when the database can't be reached (e.g. DATABASE_URL not set
+ * on the host), so the page shows a notice instead of crashing with a 500.
+ */
+async function loadProjectList() {
+  try {
+    const userId = await getDefaultUserId()
+
+    // Get all projects
+    const userProjects = await db
+      .select()
+      .from(projects)
+      .where(eq(projects.ownerId, userId))
+      .orderBy(desc(projects.updatedAt))
+
+    // Get latest evaluation for each project
+    return await Promise.all(
+      userProjects.map(async (project) => {
+        const latestEval = await db
+          .select({
+            overallScore: evaluations.overallScore,
+            recommendation: evaluations.recommendation,
+          })
+          .from(evaluations)
+          .where(eq(evaluations.projectId, project.id))
+          .orderBy(desc(evaluations.createdAt))
+          .limit(1)
+          .then(rows => rows[0])
+
+        return {
+          ...project,
+          score: latestEval?.overallScore ? Number(latestEval.overallScore) : null,
+          recommendation: latestEval?.recommendation,
+        }
+      })
+    )
+  } catch (error) {
+    // Server-side log only (Netlify function logs); visitors see the notice
+    console.error('Projects page: could not load projects from the database', error)
+    return null
+  }
+}
+
 export default async function ProjectsPage() {
-  const userId = await getDefaultUserId()
+  const projectsWithEvals = await loadProjectList()
 
-  // Get all projects
-  const userProjects = await db
-    .select()
-    .from(projects)
-    .where(eq(projects.ownerId, userId))
-    .orderBy(desc(projects.updatedAt))
-
-  // Get latest evaluation for each project
-  const projectsWithEvals = await Promise.all(
-    userProjects.map(async (project) => {
-      const latestEval = await db
-        .select({
-          overallScore: evaluations.overallScore,
-          recommendation: evaluations.recommendation,
-        })
-        .from(evaluations)
-        .where(eq(evaluations.projectId, project.id))
-        .orderBy(desc(evaluations.createdAt))
-        .limit(1)
-        .then(rows => rows[0])
-
-      return {
-        ...project,
-        score: latestEval?.overallScore ? Number(latestEval.overallScore) : null,
-        recommendation: latestEval?.recommendation,
-      }
-    })
-  )
+  // Database unreachable: show a working page with a retry, not a crash
+  if (projectsWithEvals === null) {
+    return (
+      <div className="p-4 pb-24">
+        <header className="mb-6">
+          <h1 className="text-heading font-bold text-gray-900">Projects</h1>
+        </header>
+        <DataUnavailable retryHref="/projects" />
+      </div>
+    )
+  }
 
   return (
     <div className="p-4 pb-24">
       {/* Header */}
       <header className="mb-6">
         <h1 className="text-heading font-bold text-gray-900">Projects</h1>
-        <p className="text-body text-gray-600">{userProjects.length} apps registered</p>
+        <p className="text-body text-gray-600">{projectsWithEvals.length} apps registered</p>
       </header>
 
       {/* Projects List */}

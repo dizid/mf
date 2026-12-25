@@ -30,6 +30,13 @@ npm run preview
 ## Conventions
 
 
+## Deployment
+
+- GitHub repo: `dizid/mf` (default branch `main`)
+- Netlify site: `mf33` → https://mf33.netlify.app, site ID `dcaf3cd3-e79a-41cc-9260-190d8d84163d`, team `dizid`
+- Neon project: `mf33` (`tiny-mud-85151857`, ap-southeast-1)
+- Status 2026-12-20: the Netlify site has **0 env vars** (no `DATABASE_URL`, `APP_PASSWORD`, `XAI_API_KEY` or Stripe keys), so the data pages can't load (500 before PR #3; with PR #3 a "data unavailable" notice) and login, AI and Stripe don't work. Setting them needs Marc's OK.
+
 ## Data Safety (Production)
 
 - **No data deletion** - we are in production, never delete ANY data
