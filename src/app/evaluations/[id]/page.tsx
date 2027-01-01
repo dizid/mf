@@ -6,6 +6,8 @@ import { ScoreBreakdown } from '@/components/ScoreBreakdown'
 import { RecommendationBadge } from '@/components/RecommendationBadge'
 import { CopyForAIButton } from '@/components/CopyForAIButton'
 import { formatEvaluationForAI } from '@/lib/export-evaluation'
+import { DataUnavailable } from '@/components/DataUnavailable'
+import { isUuid } from '@/lib/ids'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,28 +15,55 @@ interface Props {
   params: Promise<{ id: string }>
 }
 
+/** Evaluation plus its project. Returns null when the database can't be reached. */
+async function loadEvaluation(id: string) {
+  try {
+    const evaluation = await db
+      .select()
+      .from(evaluations)
+      .where(eq(evaluations.id, id))
+      .limit(1)
+      .then(rows => rows[0])
+
+    const project = evaluation
+      ? await db
+          .select()
+          .from(projects)
+          .where(eq(projects.id, evaluation.projectId))
+          .limit(1)
+          .then(rows => rows[0])
+      : undefined
+
+    return { evaluation, project }
+  } catch (error) {
+    console.error('Evaluation page: could not load the evaluation from the database', error)
+    return null
+  }
+}
+
 export default async function EvaluationDetailPage({ params }: Props) {
   const { id } = await params
 
-  // Get evaluation
-  const evaluation = await db
-    .select()
-    .from(evaluations)
-    .where(eq(evaluations.id, id))
-    .limit(1)
-    .then(rows => rows[0])
+  if (!isUuid(id)) {
+    notFound()
+  }
+
+  const data = await loadEvaluation(id)
+
+  // Database unreachable: show a working page with a retry, not a crash
+  if (data === null) {
+    return (
+      <div className="p-4 pb-24">
+        <DataUnavailable retryHref={`/evaluations/${id}`} />
+      </div>
+    )
+  }
+
+  const { evaluation, project } = data
 
   if (!evaluation) {
     notFound()
   }
-
-  // Get project
-  const project = await db
-    .select()
-    .from(projects)
-    .where(eq(projects.id, evaluation.projectId))
-    .limit(1)
-    .then(rows => rows[0])
 
   return (
     <div className="p-4">

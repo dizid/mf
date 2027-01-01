@@ -9,6 +9,8 @@ import { ScoreDelta } from '@/components/ScoreDelta'
 import { ImprovementSuggestions } from '@/components/ImprovementSuggestions'
 import { CopyForAIButton } from '@/components/CopyForAIButton'
 import { formatEvaluationForAI } from '@/lib/export-evaluation'
+import { DataUnavailable } from '@/components/DataUnavailable'
+import { isUuid } from '@/lib/ids'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,28 +18,53 @@ interface Props {
   params: Promise<{ id: string }>
 }
 
+/** Project plus its latest evaluations. Returns null when the database can't be reached. */
+async function loadProject(id: string) {
+  try {
+    const project = await db
+      .select()
+      .from(projects)
+      .where(eq(projects.id, id))
+      .limit(1)
+      .then(rows => rows[0])
+
+    const evalHistory = await db
+      .select()
+      .from(evaluations)
+      .where(eq(evaluations.projectId, id))
+      .orderBy(desc(evaluations.createdAt))
+      .limit(10)
+
+    return { project, evalHistory }
+  } catch (error) {
+    console.error('Project page: could not load the project from the database', error)
+    return null
+  }
+}
+
 export default async function ProjectDetailPage({ params }: Props) {
   const { id } = await params
 
-  // Get project
-  const project = await db
-    .select()
-    .from(projects)
-    .where(eq(projects.id, id))
-    .limit(1)
-    .then(rows => rows[0])
+  if (!isUuid(id)) {
+    notFound()
+  }
+
+  const data = await loadProject(id)
+
+  // Database unreachable: show a working page with a retry, not a crash
+  if (data === null) {
+    return (
+      <div className="p-4 pb-24">
+        <DataUnavailable retryHref={`/projects/${id}`} />
+      </div>
+    )
+  }
+
+  const { project, evalHistory } = data
 
   if (!project) {
     notFound()
   }
-
-  // Get evaluations history
-  const evalHistory = await db
-    .select()
-    .from(evaluations)
-    .where(eq(evaluations.projectId, id))
-    .orderBy(desc(evaluations.createdAt))
-    .limit(10)
 
   const latestEval = evalHistory[0]
   const previousEval = evalHistory[1] // For showing score delta

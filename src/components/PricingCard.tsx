@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { TierName, Tier } from '@/lib/stripe'
@@ -22,7 +23,7 @@ export function PricingCard({
 
   const handleSubscribe = async () => {
     if (!isSignedIn) {
-      window.location.href = '/auth/signin'
+      window.location.href = '/login?next=/pricing'
       return
     }
 
@@ -40,10 +41,11 @@ export function PricingCard({
       if (data.url) {
         window.location.href = data.url
       } else {
-        console.error('No checkout URL returned')
+        toast.error(data.error?.message || 'Checkout is not available right now')
       }
     } catch (error) {
       console.error('Error creating checkout:', error)
+      toast.error('Checkout is not available right now')
     } finally {
       setLoading(false)
     }
@@ -60,9 +62,12 @@ export function PricingCard({
 
       if (data.url) {
         window.location.href = data.url
+      } else {
+        toast.error(data.error?.message || 'The billing page is not available right now')
       }
     } catch (error) {
       console.error('Error opening portal:', error)
+      toast.error('The billing page is not available right now')
     } finally {
       setLoading(false)
     }

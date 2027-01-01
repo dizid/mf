@@ -66,9 +66,11 @@ export default function ComparePage() {
 
   useEffect(() => {
     fetch('/api/projects')
-      .then(res => {
-        if (!res.ok) throw new Error('Failed to fetch projects')
-        return res.json()
+      .then(async res => {
+        const data = await res.json().catch(() => null)
+        // Show the API's own explanation when it sends one
+        if (!res.ok) throw new Error(data?.error?.message || 'Failed to fetch projects')
+        return data
       })
       .then(data => {
         setProjects(data)
