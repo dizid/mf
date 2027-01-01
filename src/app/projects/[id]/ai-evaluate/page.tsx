@@ -11,6 +11,20 @@ interface Props {
   params: Promise<{ id: string }>
 }
 
+async function loadProject(id: string) {
+  try {
+    return await db
+      .select()
+      .from(projects)
+      .where(eq(projects.id, id))
+      .limit(1)
+      .then(rows => rows[0])
+  } catch (error) {
+    console.error('AI evaluate page: could not load the project from the database', error)
+    return null
+  }
+}
+
 export default async function AIEvaluatePage({ params }: Props) {
   const { id } = await params
 
@@ -18,18 +32,9 @@ export default async function AIEvaluatePage({ params }: Props) {
     notFound()
   }
 
-  // null = database unreachable, undefined = no such project
-  const project = await db
-    .select()
-    .from(projects)
-    .where(eq(projects.id, id))
-    .limit(1)
-    .then(rows => rows[0])
-    .catch((error: unknown) => {
-      console.error('AI evaluate page: could not load the project from the database', error)
-      return null
-    })
+  const project = await loadProject(id)
 
+  // null = database unreachable, undefined = no such project
   if (project === null) {
     return (
       <div className="p-4 pb-24">
