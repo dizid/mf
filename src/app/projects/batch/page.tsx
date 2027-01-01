@@ -34,7 +34,11 @@ export default function BatchProjectsPage() {
   // Fetch limits on mount
   useEffect(() => {
     fetch('/api/limits')
-      .then(res => res.json())
+      .then(res => {
+        // An error body has no `projects` field and would crash the page
+        if (!res.ok) throw new Error('Failed to load limits')
+        return res.json()
+      })
       .then(data => {
         setLimits(data)
         setLoading(false)
@@ -110,7 +114,7 @@ export default function BatchProjectsPage() {
             You&apos;ve used all {limits?.projects.limit} project slots. Upgrade to add more.
           </p>
           <Link
-            href="/settings"
+            href="/pricing"
             className="inline-block bg-primary text-white px-4 py-2 rounded-lg font-medium text-sm"
           >
             View Plans

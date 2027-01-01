@@ -3,7 +3,7 @@ import { TIERS, TierName } from '@/lib/stripe'
 import { Card } from '@/components/ui/Card'
 import { PricingCard } from '@/components/PricingCard'
 import { PricingPageClient } from '@/components/PricingPageClient'
-import { isProUser } from '@/lib/password-auth'
+import { isAuthenticated, isProUser } from '@/lib/password-auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,6 +16,7 @@ export default async function PricingPage() {
     return false
   })
   const currentTier: TierName = isPro ? 'pro' : 'free'
+  const isSignedIn = await isAuthenticated()
 
   return (
     <div className="p-4 pb-24">
@@ -42,7 +43,7 @@ export default async function PricingPage() {
               tierKey={tierKey}
               tier={tier}
               isCurrentTier={currentTier === tierKey}
-              isSignedIn={true}
+              isSignedIn={isSignedIn}
             />
           )
         )}

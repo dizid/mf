@@ -8,51 +8,61 @@ import { createProjectSchema, formatZodErrors } from '@/lib/validations'
 // Public read (T-0917): the dashboard and project pages already show this to
 // visitors; the compare page needs it too. Creating projects stays login-only.
 export async function GET() {
-  const userId = await getDefaultUserId()
+  try {
+    const userId = await getDefaultUserId()
 
-  const userProjects = await db
-    .select()
-    .from(projects)
-    .where(eq(projects.ownerId, userId))
-    .orderBy(desc(projects.updatedAt))
+    const userProjects = await db
+      .select()
+      .from(projects)
+      .where(eq(projects.ownerId, userId))
+      .orderBy(desc(projects.updatedAt))
 
-  // Fetch latest evaluation for each project
-  const projectsWithEvals = await Promise.all(
-    userProjects.map(async (project) => {
-      const latestEval = await db
-        .select({
-          overallScore: evaluations.overallScore,
-          productScore: evaluations.productScore,
-          businessScore: evaluations.businessScore,
-          personalScore: evaluations.personalScore,
-          recommendation: evaluations.recommendation,
-          scoreUsability: evaluations.scoreUsability,
-          scoreValue: evaluations.scoreValue,
-          scoreFeatures: evaluations.scoreFeatures,
-          scorePolish: evaluations.scorePolish,
-          scoreCompetition: evaluations.scoreCompetition,
-          scoreMarket: evaluations.scoreMarket,
-          scoreMonetization: evaluations.scoreMonetization,
-          scoreMaintenance: evaluations.scoreMaintenance,
-          scoreGrowth: evaluations.scoreGrowth,
-          scorePassion: evaluations.scorePassion,
-          scoreLearning: evaluations.scoreLearning,
-          scorePride: evaluations.scorePride,
-        })
-        .from(evaluations)
-        .where(eq(evaluations.projectId, project.id))
-        .orderBy(desc(evaluations.createdAt))
-        .limit(1)
-        .then(rows => rows[0])
+    // Fetch latest evaluation for each project
+    const projectsWithEvals = await Promise.all(
+      userProjects.map(async (project) => {
+        const latestEval = await db
+          .select({
+            overallScore: evaluations.overallScore,
+            productScore: evaluations.productScore,
+            businessScore: evaluations.businessScore,
+            personalScore: evaluations.personalScore,
+            recommendation: evaluations.recommendation,
+            scoreUsability: evaluations.scoreUsability,
+            scoreValue: evaluations.scoreValue,
+            scoreFeatures: evaluations.scoreFeatures,
+            scorePolish: evaluations.scorePolish,
+            scoreCompetition: evaluations.scoreCompetition,
+            scoreMarket: evaluations.scoreMarket,
+            scoreMonetization: evaluations.scoreMonetization,
+            scoreMaintenance: evaluations.scoreMaintenance,
+            scoreGrowth: evaluations.scoreGrowth,
+            scorePassion: evaluations.scorePassion,
+            scoreLearning: evaluations.scoreLearning,
+            scorePride: evaluations.scorePride,
+          })
+          .from(evaluations)
+          .where(eq(evaluations.projectId, project.id))
+          .orderBy(desc(evaluations.createdAt))
+          .limit(1)
+          .then(rows => rows[0])
 
-      return {
-        ...project,
-        evaluation: latestEval || null,
+        return {
+          ...project,
+          evaluation: latestEval || null,
+        }
+      })
+    )
+
+    return NextResponse.json(projectsWithEvals)
+  } catch (error) {
+    console.error('Error listing projects:', error)
+    return NextResponse.json({
+      error: {
+        code: 'DATA_UNAVAILABLE',
+        message: "App data can't be loaded right now. Please try again in a few minutes.",
       }
-    })
-  )
-
-  return NextResponse.json(projectsWithEvals)
+    }, { status: 503 })
+  }
 }
 
 // POST /api/projects - Create a new project
