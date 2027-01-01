@@ -71,7 +71,7 @@ export default async function ProjectsPage() {
       {/* Header */}
       <header className="mb-6">
         <h1 className="text-heading font-bold text-gray-900">Projects</h1>
-        <p className="text-body text-gray-600">{projectsWithEvals.length} apps registered</p>
+        <p className="text-body text-gray-600">{projectsWithEvals.length} {projectsWithEvals.length === 1 ? 'app' : 'apps'} registered</p>
       </header>
 
       {/* Projects List */}

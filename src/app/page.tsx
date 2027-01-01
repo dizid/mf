@@ -256,7 +256,7 @@ export default async function HomePage() {
       {/* Header */}
       <header className="mb-6">
         <h1 className="text-heading font-bold text-gray-900">Portfolio</h1>
-        <p className="text-body text-gray-600">{projectsWithEvals.length} apps tracked</p>
+        <p className="text-body text-gray-600">{projectsWithEvals.length} {projectsWithEvals.length === 1 ? 'app' : 'apps'} tracked</p>
       </header>
 
       {/* Portfolio Summary by Recommendation */}
