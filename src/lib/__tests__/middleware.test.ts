@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { isLoginOnlyPath, middleware } from '@/middleware'
-import { getAuthToken } from '@/lib/auth-token'
+import { createAuthToken } from '@/lib/auth-token'
 
 vi.stubEnv('APP_PASSWORD', 'test-password')
+vi.stubEnv('AUTH_SECRET', 'test-secret-long-random-value')
 
 // T-0917: visitors browse freely; only data-changing and paid-AI pages need the login
 describe('isLoginOnlyPath', () => {
@@ -37,9 +38,20 @@ describe('middleware', () => {
     expect((await middleware(req)).status).toBe(307)
   })
 
+  it('rejects an expired or altered cookie', async () => {
+    const expired = await createAuthToken(Date.now() - 31 * 24 * 60 * 60 * 1000)
+    const [, signature] = (await createAuthToken())!.split('.')
+    for (const value of [expired, `${Date.now() + 10 ** 12}.${signature}`]) {
+      const req = new NextRequest('https://example.test/projects/new', {
+        headers: { cookie: `app_auth=${value}` },
+      })
+      expect((await middleware(req)).status).toBe(307)
+    }
+  })
+
   it('lets the logged-in owner open the AI page', async () => {
     const req = new NextRequest('https://example.test/projects/abc/ai-evaluate', {
-      headers: { cookie: `app_auth=${await getAuthToken()}` },
+      headers: { cookie: `app_auth=${await createAuthToken()}` },
     })
     expect((await middleware(req)).headers.get('location')).toBeNull()
   })

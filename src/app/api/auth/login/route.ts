@@ -10,7 +10,10 @@ export async function POST(request: Request) {
     }
 
     if (verifyPassword(password)) {
-      await setAuthCookie()
+      if (!(await setAuthCookie())) {
+        console.error('AUTH_SECRET environment variable not set')
+        return NextResponse.json({ error: 'Login is not configured' }, { status: 500 })
+      }
       return NextResponse.json({ success: true })
     }
 
