@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
-
-const AUTH_COOKIE_NAME = 'app_auth'
+import { AUTH_COOKIE_NAME, isValidAuthToken } from '@/lib/auth-token'
 
 // Visitors can browse the app (dashboard, projects, compare, evaluations,
 // pricing) without logging in. Only the pages that exist to change data or
@@ -20,14 +19,14 @@ export function isLoginOnlyPath(pathname: string): boolean {
   )
 }
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl
 
   if (!isLoginOnlyPath(pathname)) {
     return NextResponse.next()
   }
 
-  const isAuthenticated = request.cookies.get(AUTH_COOKIE_NAME)?.value === 'authenticated'
+  const isAuthenticated = await isValidAuthToken(request.cookies.get(AUTH_COOKIE_NAME)?.value)
   if (isAuthenticated) {
     return NextResponse.next()
   }
