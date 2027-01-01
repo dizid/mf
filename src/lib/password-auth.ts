@@ -1,26 +1,30 @@
 import { cookies } from 'next/headers'
 import { db, users } from './db'
 import { eq } from 'drizzle-orm'
+import { AUTH_COOKIE_NAME, AUTH_MAX_AGE_SECONDS, createAuthToken, isValidAuthToken } from './auth-token'
 
-const AUTH_COOKIE_NAME = 'app_auth'
-const COOKIE_MAX_AGE = 60 * 60 * 24 * 30 // 30 days
 const DEFAULT_USER_EMAIL = 'owner@apprater.local'
 
 export async function isAuthenticated(): Promise<boolean> {
   const cookieStore = await cookies()
   const authCookie = cookieStore.get(AUTH_COOKIE_NAME)
-  return authCookie?.value === 'authenticated'
+  return isValidAuthToken(authCookie?.value)
 }
 
-export async function setAuthCookie(): Promise<void> {
+/** Returns false when login is not configured (no cookie is set). */
+export async function setAuthCookie(): Promise<boolean> {
+  const token = await createAuthToken()
+  if (!token) return false
+
   const cookieStore = await cookies()
-  cookieStore.set(AUTH_COOKIE_NAME, 'authenticated', {
+  cookieStore.set(AUTH_COOKIE_NAME, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: COOKIE_MAX_AGE,
+    maxAge: AUTH_MAX_AGE_SECONDS,
     path: '/',
   })
+  return true
 }
 
 export async function clearAuthCookie(): Promise<void> {
